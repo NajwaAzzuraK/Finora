@@ -1,0 +1,67 @@
+services:
+  finora:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_GOOGLE_API_KEY: ${VITE_GOOGLE_API_KEY:-}
+        VITE_GOOGLE_APP_ID: ${VITE_GOOGLE_APP_ID:-}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FINORA_AUTH_ENABLED: "1"
+      FINORA_DB_PATH: /data/finora.sqlite3
+      FINORA_PUBLIC_ORIGIN: https://${FINORA_DOMAIN}
+      FINORA_ALLOWED_HOSTS: ${FINORA_DOMAIN},finora
+      FINORA_COOKIE_SECURE: "1"
+      FINORA_SESSION_TTL_HOURS: "12"
+      FINORA_SERVE_UI: "1"
+    expose:
+      - "8000"
+    volumes:
+      - finora_data:/data
+    networks:
+      - private
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      FINORA_DOMAIN: ${FINORA_DOMAIN}
+    depends_on:
+      finora:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - private
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  finora_data:
+  caddy_data:
+  caddy_config:
