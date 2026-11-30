@@ -215,7 +215,7 @@ export default function SecurityBackupPanel() {
       <ul>
         <li><strong>Included:</strong> Personal Local transactions, stock holdings, dividend receipts, and Wealth Management records and snapshots.</li>
         <li><strong>Not included:</strong> Google Sheets contents (already stored in your Google account), market-price caches, temporary planner/simulation inputs, browser settings, and credentials in <code>.env.local</code>.</li>
-        <li><strong>Not automatic:</strong> backups are created only when you press the export button. Store the backup file separately from your laptop. On Render Free, cloud backup is disabled because server files can disappear on restart.</li>
+        <li><strong>Not automatic:</strong> backups are created only when you press the export button. Store the backup file separately from your laptop. On Render Free and Vercel, cloud backup is disabled because server files are not durable. Download and restore encrypted files manually.</li>
         <li><strong>Passphrase:</strong> Finora does not store or recover it. If you lose it, the encrypted backup cannot be decrypted.</li>
         <li><strong>Older Wealth-only backup:</strong> restore that single-module file from the Wealth Management menu. Security & Backups accepts complete Finora backups only.</li>
       </ul>
