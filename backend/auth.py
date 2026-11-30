@@ -23,6 +23,16 @@ MAX_CLOUD_BYTES = 16 * 1024 * 1024
 login_attempts: dict[str, deque[float]] = defaultdict(deque)
 login_lock = Lock()
 
+def render_mode() -> bool:
+    return os.environ.get('RENDER', '').lower() == 'true' or bool(os.environ.get('RENDER_EXTERNAL_HOSTNAME')) or os.environ.get('FINORA_RENDER_FREE') == '1'
+
+def cloud_enabled() -> bool:
+    return auth_enabled() and not render_mode()
+
+def require_cloud():
+    if not cloud_enabled():
+        raise HTTPException(503, 'Cloud backup is disabled on ephemeral hosting. Export an encrypted file instead.')
+
 def auth_enabled() -> bool:
     return os.environ.get('FINORA_AUTH_ENABLED', '0').strip() == '1'
 
@@ -31,7 +41,7 @@ def require_enabled():
         raise HTTPException(404, 'Private account mode is not enabled.')
 
 def public_origin() -> str:
-    return os.environ.get('FINORA_PUBLIC_ORIGIN', '').strip().rstrip('/')
+    return (os.environ.get('RENDER_EXTERNAL_URL', '') if render_mode() else os.environ.get('FINORA_PUBLIC_ORIGIN', '')).strip().rstrip('/')
 
 def check_origin(request: Request):
     expected = public_origin()
@@ -40,7 +50,7 @@ def check_origin(request: Request):
         raise HTTPException(403, 'Request origin is not allowed.')
 
 def cookie_secure() -> bool:
-    return os.environ.get('FINORA_COOKIE_SECURE', '1').strip() == '1'
+    return render_mode() or os.environ.get('FINORA_COOKIE_SECURE', '1').strip() == '1'
 
 def session_ttl() -> int:
     try:
@@ -84,7 +94,7 @@ class LoginBody(BaseModel):
 @router.get('/api/auth/status')
 def auth_status():
     enabled = auth_enabled()
-    return {'authEnabled': enabled, 'cloudBackupEnabled': enabled, 'sessionTtlHours': session_ttl()}
+    return {'authEnabled': enabled, 'cloudBackupEnabled': cloud_enabled(), 'sessionTtlHours': session_ttl()}
 
 @router.post('/api/auth/login')
 def login(body: LoginBody, request: Request, response: Response):
@@ -138,6 +148,7 @@ def validate_envelope(raw) -> tuple[str, int]:
 
 @router.get('/api/cloud-backup/meta')
 def cloud_backup_meta(user=Depends(current_user)):
+    require_cloud()
     row = get_cloud_backup(user['id'])
     if row is None:
         return {'hasBackup': False, 'updatedAt': None, 'sizeBytes': 0}
@@ -145,6 +156,7 @@ def cloud_backup_meta(user=Depends(current_user)):
 
 @router.put('/api/cloud-backup')
 async def cloud_backup_upload(request: Request, user=Depends(current_user)):
+    require_cloud()
     check_origin(request)
     length = request.headers.get('content-length')
     if length and length.isdigit() and int(length) > MAX_CLOUD_BYTES:
@@ -165,6 +177,7 @@ async def cloud_backup_upload(request: Request, user=Depends(current_user)):
 
 @router.get('/api/cloud-backup/download')
 def cloud_backup_download(user=Depends(current_user)):
+    require_cloud()
     row = get_cloud_backup(user['id'])
     if row is None:
         raise HTTPException(404, 'No encrypted cloud backup has been uploaded yet.')

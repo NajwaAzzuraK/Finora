@@ -53,10 +53,10 @@ export default function SecurityBackupPanel() {
       try {
         const response = await fetch(`${api}/auth/status`, { cache: 'no-store' })
         if (!response.ok) throw new Error('Account service unavailable.')
-        const status = await response.json() as {authEnabled?:boolean}
+        const status = await response.json() as {authEnabled?:boolean;cloudBackupEnabled?:boolean}
         if (!active) return
-        setCloudEnabled(Boolean(status.authEnabled))
-        if (status.authEnabled) await refreshCloudMeta()
+        setCloudEnabled(Boolean(status.cloudBackupEnabled))
+        if (status.cloudBackupEnabled) await refreshCloudMeta()
       } catch (e) { if (active) setCloudError(e instanceof Error ? e.message : 'Cloud backup status unavailable.') }
     })()
     return () => { active = false }
@@ -215,7 +215,7 @@ export default function SecurityBackupPanel() {
       <ul>
         <li><strong>Included:</strong> Personal Local transactions, stock holdings, dividend receipts, and Wealth Management records and snapshots.</li>
         <li><strong>Not included:</strong> Google Sheets contents (already stored in your Google account), market-price caches, temporary planner/simulation inputs, browser settings, and credentials in <code>.env.local</code>.</li>
-        <li><strong>Not automatic:</strong> backups are created only when you press the export button. Store the backup file separately from your laptop.</li>
+        <li><strong>Not automatic:</strong> backups are created only when you press the export button. Store the backup file separately from your laptop. On Render Free, cloud backup is disabled because server files can disappear on restart.</li>
         <li><strong>Passphrase:</strong> Finora does not store or recover it. If you lose it, the encrypted backup cannot be decrypted.</li>
         <li><strong>Older Wealth-only backup:</strong> restore that single-module file from the Wealth Management menu. Security & Backups accepts complete Finora backups only.</li>
       </ul>

@@ -1,0 +1,9 @@
+Finora V6.0.1 — Render Free compatibility patch (apply over V6.0)
+Copy files over project root; keep your existing .gitignore, .env.local, package.json and lockfile.
+Render Docker web service: Free, branch main, root directory blank, default Dockerfile.
+Runtime env: FINORA_AUTH_ENABLED=1, FINORA_COOKIE_SECURE=1, FINORA_SESSION_TTL_HOURS=12, FINORA_SERVE_UI=1, FINORA_RENDER_FREE=1.
+Generate owner values locally with Python: python backend/render_owner.py. Use a strong unique password (at least 14 chars). Copy FINORA_OWNER_EMAIL and FINORA_OWNER_VERIFIER into Render dashboard only, never commit or share either verifier or password. Do not declare verifier as Docker ARG.
+Render's RENDER_EXTERNAL_HOSTNAME / RENDER_EXTERNAL_URL determine the allowed HTTPS host and request origin. Missing or invalid auth configuration prevents startup. PORT is used at runtime (8000 fallback for local Docker).
+Sessions can disappear when the instance restarts. Sign in again; the account is recreated from the environment verifier. Cloud-backup endpoints are disabled in Render mode. Download encrypted backups and store them independently. Browser localStorage is origin-specific and is not encrypted or synced by login. Do not import real data until login, logout, restart and unauthenticated API tests pass.
+Google Sheets: set existing VITE_GOOGLE_CLIENT_ID, VITE_GOOGLE_API_KEY and VITE_GOOGLE_APP_ID as Render variables and rebuild; they are public browser identifiers, not secrets. Restrict browser key and configure Google OAuth authorized JavaScript origin using the actual HTTPS URL. Never add a Google client secret or service account key to VITE variables.
+No paid database, domain or disk required for this test. Free tier limits apply. This patch does not implement permanent server storage or automatic cross-device sync.

@@ -83,6 +83,31 @@ def create_owner(email: str, password: str) -> None:
         db.execute('INSERT INTO users(id,email,salt,password_hash,iterations,created_at) VALUES(?,?,?,?,?,?)',
                    (str(uuid.uuid4()), normalized, salt, digest, PASSWORD_ITERATIONS, iso(utc_now())))
 
+def bootstrap_render_owner() -> None:
+    """Restore a single owner from runtime configuration, not a plaintext password."""
+    email = normalize_email(os.environ.get('FINORA_OWNER_EMAIL', ''))
+    try:
+        salt_hex, digest_hex = os.environ.get('FINORA_OWNER_VERIFIER', '').split(':')
+        salt, digest = bytes.fromhex(salt_hex), bytes.fromhex(digest_hex)
+        if len(salt) != 16 or len(digest) != 32:
+            raise ValueError
+    except ValueError:
+        raise RuntimeError('Missing or invalid FINORA_OWNER_VERIFIER.') from None
+    init_db()
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        rows = db.execute('SELECT * FROM users').fetchall()
+        if len(rows) > 1:
+            raise RuntimeError('Expected only one owner account.')
+        if rows:
+            row = rows[0]
+            if row['email'] != email or bytes(row['salt']) != salt or bytes(row['password_hash']) != digest or row['iterations'] != PASSWORD_ITERATIONS:
+                db.execute('DELETE FROM sessions')
+                db.execute('UPDATE users SET email=?, salt=?, password_hash=?, iterations=? WHERE id=?', (email, salt, digest, PASSWORD_ITERATIONS, row['id']))
+        else:
+            db.execute('INSERT INTO users(id,email,salt,password_hash,iterations,created_at) VALUES(?,?,?,?,?,?)', (str(uuid.uuid4()), email, salt, digest, PASSWORD_ITERATIONS, iso(utc_now())))
+
+
 def get_user(email: str):
     init_db()
     with connect() as db:
@@ -108,7 +133,7 @@ def create_session(user_id: str, ttl_hours: int = 12) -> tuple[str, datetime]:
     return token, expires
 
 def session_user(token: str):
-    if not token or len(token) > 256:
+    if not token or len(token) > 256 or not token.isascii():
         return None
     init_db()
     now = iso(utc_now())

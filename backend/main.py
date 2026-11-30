@@ -10,9 +10,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
+_render = os.environ.get('RENDER', '').lower() == 'true' or bool(os.environ.get('RENDER_EXTERNAL_HOSTNAME')) or os.environ.get('FINORA_RENDER_FREE') == '1'
+if _render:
+    _hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+    if (os.environ.get('FINORA_AUTH_ENABLED') != '1' or not _hostname.endswith('.onrender.com') or os.environ.get('RENDER_EXTERNAL_URL', '').rstrip('/') != 'https://' + _hostname):
+        raise RuntimeError('Render requires enabled authentication and a valid Render HTTPS origin.')
 _private_deploy = os.environ.get('FINORA_AUTH_ENABLED', '0').strip() == '1'
 app = FastAPI(title='Finora Private Finance Workspace', docs_url=None if _private_deploy else '/docs', redoc_url=None if _private_deploy else '/redoc', openapi_url=None if _private_deploy else '/openapi.json')
 _allowed_hosts = [h.strip() for h in os.environ.get('FINORA_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()]
+if _render:
+    _allowed_hosts = [_hostname]
 for _internal_host in ('127.0.0.1', 'localhost', 'finora'):
     if _internal_host not in _allowed_hosts:
         _allowed_hosts.append(_internal_host)
@@ -21,13 +28,15 @@ _cors_origins = [] if _private_deploy else ['http://localhost:5173', 'http://127
 app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_methods=['GET'], allow_headers=[])
 try:
     from .auth import router as auth_router, auth_enabled
-    from .auth_store import init_db
+    from .auth_store import init_db, bootstrap_render_owner
 except ImportError:  # uvicorn --app-dir backend imports main as a top-level module
     from auth import router as auth_router, auth_enabled
-    from auth_store import init_db
+    from auth_store import init_db, bootstrap_render_owner
 app.include_router(auth_router)
 if auth_enabled():
     init_db()
+    if _render:
+        bootstrap_render_owner()
 
 from fastapi.responses import JSONResponse
 try:
