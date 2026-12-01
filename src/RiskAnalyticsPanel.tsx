@@ -19,7 +19,6 @@ const money = (value: number | null) => value === null || !Number.isFinite(value
 const pct = (value: number | null) => value === null || !Number.isFinite(value) ? '—' : `${(value * 100).toFixed(2)}%`
 const ratio = (value: number | null) => value === null || !Number.isFinite(value) ? '—' : value.toFixed(2)
 
-function initialManualWeight(count: number) { return count === 0 ? '100' : '0' }
 
 function histogram(values: number[], count = 18) {
   if (!values.length) return [] as Array<{ label: string; count: number; height: number }>

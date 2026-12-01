@@ -139,11 +139,37 @@ function requireCrypto(): Crypto {
   if (!window.isSecureContext || !window.crypto?.subtle) throw new Error('Encrypted backups require a secure browser context. Use http://localhost:5173 or HTTPS.')
   return window.crypto
 }
+
+function asArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+  return buffer
+}
+
 async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
   const cryptoApi = requireCrypto()
-  const material = await cryptoApi.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
-  return cryptoApi.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  const material = await cryptoApi.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  )
+
+  return cryptoApi.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: asArrayBuffer(salt),
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256'
+    },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  )
 }
+
 export function encryptedBackupSupported(): boolean { return Boolean(window.isSecureContext && window.crypto?.subtle) }
 export async function encryptBackup(payload: ValidatedBackup, password: string): Promise<string> {
   if (password.length < 12) throw new Error('Use a passphrase with at least 12 characters.')
@@ -167,7 +193,11 @@ export async function decryptBackup(text: string, password: string): Promise<Val
   if (salt.length !== 16 || iv.length !== 12 || ciphertext.length < 16) throw new Error('Encrypted backup metadata is incomplete.')
   const key = await deriveKey(password, salt)
   try {
-    const plaintext = await cryptoApi.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext)
+    const plaintext = await cryptoApi.subtle.decrypt(
+  { name: 'AES-GCM', iv: asArrayBuffer(iv) },
+  key,
+  asArrayBuffer(ciphertext)
+  )
     return validateBackupPayload(JSON.parse(new TextDecoder().decode(plaintext)) as unknown)
   } catch {
     throw new Error('Could not decrypt this backup. Check the passphrase or file integrity.')

@@ -62,7 +62,7 @@ export default function WealthPanel() {
   const [form, setForm] = useState<WealthForm>(blankForm)
   const [editing, setEditing] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy] = useState(false)
   const [onlyKind, setOnlyKind] = useState<'All' | WealthKind>('All')
 
   useEffect(() => {
