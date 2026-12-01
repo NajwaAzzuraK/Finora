@@ -1,3 +1,7 @@
-from backend.vercel_adapter import make_handler
+from http.server import BaseHTTPRequestHandler
+from backend.vercel_adapter import dispatch
 
-handler = make_handler('prices')
+
+class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        dispatch(self, "prices")
